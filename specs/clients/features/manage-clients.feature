@@ -160,3 +160,17 @@ Feature: Managing clients
       | problem                             |
       | a blank name                        |
       | an email that is not an email address |
+      | a name of 101 characters            |
+      | an email of 255 characters          |
+      | a phone of 33 characters            |
+      | an address of 501 characters        |
+      | notes of 4001 characters            |
+      | a vet_name of 101 characters        |
+      | a vet_phone of 33 characters        |
+      | an emergency_contact_name of 101 characters |
+      | an emergency_contact_phone of 33 characters |
+
+  Scenario: A client at the limits is accepted
+    When the walker fills in every field of a client as far as it goes via createClient
+    Then the response status is 201
+    And the client can be fetched with all of it via getClient

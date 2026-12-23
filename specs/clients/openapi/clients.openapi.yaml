@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Clients API
-  version: 1.3.0
+  version: 2.0.0
   description: >
     The walker's roster: clients and the dogs that belong to them. Every
     operation acts on behalf of the signed-in walker and only ever sees
@@ -72,7 +72,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Client'
         '400':
-          description: Invalid client - a blank name, or an email that is not an email address.
+          description: Invalid client - a blank name, an email that is not an email address, or text over its limit.
           content:
             application/json:
               schema:
@@ -121,7 +121,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Client'
         '400':
-          description: Invalid update - a blank name, or an email that is not an email address.
+          description: Invalid update - a blank name, an email that is not an email address, or text over its limit.
           content:
             application/json:
               schema:
@@ -137,7 +137,9 @@ paths:
         Permanently removes a client and every dog that belongs to them,
         archived or not. To keep the record, archive them instead. A client whose
         dog is booked on an open walk (scheduled or in progress) is not
-        removed: complete or cancel that walk first. Their closed
+        removed: complete or cancel that walk first. One
+        whose dog has a series that has not ended is not either: end the series.
+        Their closed
         walks stay in the walk history without their notes and completion_notes,
         which are erased because they may describe the client or their home.
       tags: [clients]
@@ -166,7 +168,7 @@ paths:
         dogs that was not archived already. They can still be fetched, updated,
         restored or deleted. Archiving an archived client changes nothing.
         Refused while one of their dogs is booked on an open walk, as removing
-        them is.
+        them is, or has a series that has not ended.
       tags: [clients]
       responses:
         '200':
@@ -263,7 +265,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dog'
         '400':
-          description: Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, or an unknown or repeated caution.
+          description: Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, an unknown or repeated caution, or text over its limit.
           content:
             application/json:
               schema:
@@ -312,7 +314,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dog'
         '400':
-          description: Invalid update - a blank name, a date_of_birth in the future, or an unknown or repeated caution.
+          description: Invalid update - a blank name, a date_of_birth in the future, an unknown or repeated caution, or text over its limit.
           content:
             application/json:
               schema:
@@ -327,7 +329,8 @@ paths:
       description: >
         Permanently removes a dog, archived or not. To keep the record, archive
         it instead. A dog booked on an open walk (scheduled or in
-        progress) is not removed: complete or cancel that walk first. Closed
+        progress), or on a series that has not ended, is not removed: complete
+        or cancel that walk, or end the series, first. Closed
         walks are history and are not touched.
       tags: [dogs]
       responses:
@@ -353,7 +356,8 @@ paths:
         Takes a dog that is no longer walked off the roster without losing its
         record, so its past walks still show its name. It cannot be booked
         while archived. Archiving an archived dog changes nothing. Refused
-        while the dog is booked on an open walk, as removing it is.
+        while the dog is booked on an open walk or has a series that has not
+        ended, as removing it is.
       tags: [dogs]
       responses:
         '200':
@@ -462,7 +466,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     DogHasOpenWalks:
-      description: A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks).
+      description: A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks), or on a series that has not ended (error_code dog_has_series).
       content:
         application/json:
           schema:
@@ -476,7 +480,7 @@ components:
       properties:
         error_code:
           type: string
-          description: Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, client_archived, unauthenticated).
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, dog_has_series, client_archived, unauthenticated).
         message:
           type: string
           description: Human-readable explanation of the failure.
@@ -521,15 +525,15 @@ components:
       required: [name]
       additionalProperties: false
       properties:
-        name: { type: string, minLength: 1 }
-        email: { type: string, format: email }
-        phone: { type: string }
-        address: { type: string }
-        notes: { type: string }
-        vet_name: { type: string }
-        vet_phone: { type: string }
-        emergency_contact_name: { type: string }
-        emergency_contact_phone: { type: string }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 32 }
+        address: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 4000 }
+        vet_name: { type: string, maxLength: 100 }
+        vet_phone: { type: string, maxLength: 32 }
+        emergency_contact_name: { type: string, maxLength: 100 }
+        emergency_contact_phone: { type: string, maxLength: 32 }
 
     UpdateClientRequest:
       type: object
@@ -538,19 +542,19 @@ components:
         field, which is then absent from the client.
       additionalProperties: false
       properties:
-        name: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1, maxLength: 100 }
         email:
           type: string
           anyOf:
-            - { format: email }
+            - { format: email, maxLength: 254 }
             - { maxLength: 0 }
-        phone: { type: string }
-        address: { type: string }
-        notes: { type: string }
-        vet_name: { type: string }
-        vet_phone: { type: string }
-        emergency_contact_name: { type: string }
-        emergency_contact_phone: { type: string }
+        phone: { type: string, maxLength: 32 }
+        address: { type: string, maxLength: 500 }
+        notes: { type: string, maxLength: 4000 }
+        vet_name: { type: string, maxLength: 100 }
+        vet_phone: { type: string, maxLength: 32 }
+        emergency_contact_name: { type: string, maxLength: 100 }
+        emergency_contact_phone: { type: string, maxLength: 32 }
 
     Dog:
       type: object
@@ -559,10 +563,10 @@ components:
       properties:
         dog_id: { type: string, format: uuid }
         client_id: { type: string, format: uuid }
-        name: { type: string, minLength: 1 }
-        breed: { type: string }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        breed: { type: string, maxLength: 100 }
         date_of_birth: { type: string, format: date }
-        notes: { type: string }
+        notes: { type: string, maxLength: 4000 }
         cautions:
           $ref: '#/components/schemas/DogCautions'
         archived_at:
@@ -587,10 +591,10 @@ components:
       additionalProperties: false
       properties:
         client_id: { type: string, format: uuid }
-        name: { type: string, minLength: 1 }
-        breed: { type: string }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        breed: { type: string, maxLength: 100 }
         date_of_birth: { type: string, format: date }
-        notes: { type: string }
+        notes: { type: string, maxLength: 4000 }
         cautions:
           $ref: '#/components/schemas/DogCautions'
 
@@ -602,14 +606,14 @@ components:
         absent from the dog.
       additionalProperties: false
       properties:
-        name: { type: string, minLength: 1 }
-        breed: { type: string }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        breed: { type: string, maxLength: 100 }
         date_of_birth:
           type: string
           anyOf:
             - { format: date }
             - { maxLength: 0 }
-        notes: { type: string }
+        notes: { type: string, maxLength: 4000 }
         cautions:
           $ref: '#/components/schemas/DogCautions'
 

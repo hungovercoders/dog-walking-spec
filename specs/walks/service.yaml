@@ -2,22 +2,22 @@ apiVersion: sysspec/v1
 kind: Service
 name: walks
 title: Walks
-version: 1.3.0
+version: 2.0.0
 domain: Pet Care
 owner: datagriff
 implementationRepo: hungovercoders/dog-walking-api
 summary: >
   Owns the Walk aggregate. Schedules walks for one or more of the walker's
-  dogs over HTTP, drives them through started, completed or cancelled, and
+  dogs over HTTP, on their own or repeating every week, drives them through started, completed or cancelled, and
   carries each lifecycle change as an event whose history is published as
   a data contract.
 
 artifacts:
   - kind: openapi
     path: openapi/walks.openapi.yaml
-    version: 1.3.0
+    version: 2.0.0
     gated: true
-    summary: Walk scheduling and lifecycle API.
+    summary: Walk scheduling and lifecycle API, and walks that repeat every week.
 
   - kind: asyncapi
     path: asyncapi/walks.asyncapi.yaml
@@ -27,7 +27,7 @@ artifacts:
 
   - kind: feature
     path: features/schedule-walks.feature
-    version: 1.2.0
+    version: 1.3.0
     gated: true
     summary: Acceptance criteria for scheduling and finding walks.
 
@@ -36,6 +36,12 @@ artifacts:
     version: 1.2.0
     gated: true
     summary: Acceptance criteria for starting, completing, cancelling and reopening walks, and the events each guarantees.
+
+  - kind: feature
+    path: features/repeat-walks.feature
+    version: 1.0.0
+    gated: true
+    summary: Acceptance criteria for booking, changing, pausing and ending walks that repeat every week.
 
   - kind: data-contract
     path: data-contracts/walks-events.odcs.yaml

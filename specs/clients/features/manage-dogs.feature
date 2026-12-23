@@ -173,3 +173,6 @@ Feature: Managing dogs
       | the client_id of an archived client            |
       | a caution that is not on the list              |
       | the same caution twice                         |
+      | a name of 101 characters                       |
+      | a breed of 101 characters                      |
+      | notes of 4001 characters                       |
