@@ -38,6 +38,53 @@ Feature: Walking, completing and cancelling walks
     And the problem body carries an error_code and message
     And the walk status is still "scheduled" when fetched via getWalk
 
+  Scenario: Completing a walk with a report keeps its booking notes
+    When the walk is completed with completion_notes "Biscuit found a stick" via completeWalk
+    Then the response status is 200
+    And the walk status is "completed"
+    And the walk's completion_notes are "Biscuit found a stick"
+    And the walk's booking notes are unchanged
+
+  Scenario: Empty text on completion leaves the booking notes alone
+    When the walk is completed with empty notes and completion_notes via completeWalk
+    Then the response status is 200
+    And the walk's booking notes are unchanged
+    And the walk carries no completion_notes
+
+  Scenario: A report is added to a completed walk
+    Given the walk was completed via completeWalk
+    When the walk's completion_notes are changed to "Very muddy, towel needed" via updateWalk
+    Then the response status is 200
+    And the walk status is "completed"
+    And the walk's completion_notes are "Very muddy, towel needed"
+    And the walk's booking notes are unchanged
+
+  Scenario: A report can be corrected and cleared
+    Given the walk was completed via completeWalk
+    And the walk's completion_notes were changed to "Biscuit found a sock" via updateWalk
+    When the walk's completion_notes are changed to "Biscuit found a stick" via updateWalk
+    Then the walk's completion_notes are "Biscuit found a stick"
+    And clearing the completion_notes with an empty string via updateWalk leaves the walk with none
+
+  Scenario Outline: Only a completed walk has a report
+    Given the walk was <state>
+    When the walk's completion_notes are changed to "Too early" via updateWalk
+    Then the response status is 409
+    And the problem body carries an error_code and message
+
+    Examples:
+      | state                                          |
+      | left scheduled                                 |
+      | started via startWalk                          |
+      | cancelled because "dog_unwell" via cancelWalk  |
+
+  Scenario: The booking of a completed walk stays locked
+    Given the walk was completed via completeWalk
+    When the walk's booking notes and completion_notes are changed together via updateWalk
+    Then the response status is 409
+    And the walk carries no completion_notes when fetched via getWalk
+    And the walk's booking notes are unchanged
+
   Scenario: A scheduled walk can be completed without being started
     When the walk is completed via completeWalk
     Then the response status is 200

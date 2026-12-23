@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Walks
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Events emitted by the Walk aggregate as CloudEvents 1.0 structured
     envelopes. Consumers must not assume ordering across channels, only
@@ -9,7 +9,7 @@ info:
     envelope id.
   contact:
     name: datagriff
-    url: https://github.com/dataGriff/dog-walking-spec
+    url: https://github.com/hungovercoders/dog-walking-spec
     email: datagriff@users.noreply.github.com
   tags:
     - name: walks
@@ -24,6 +24,13 @@ channels:
     messages:
       WalkScheduled:
         $ref: '#/components/messages/WalkScheduled'
+  walkRescheduled:
+    address: walks.rescheduled.v1
+    bindings:
+      ws: {}
+    messages:
+      WalkRescheduled:
+        $ref: '#/components/messages/WalkRescheduled'
   walkCompleted:
     address: walks.completed.v1
     bindings:
@@ -47,6 +54,15 @@ operations:
       $ref: '#/channels/walkScheduled'
     messages:
       - $ref: '#/channels/walkScheduled/messages/WalkScheduled'
+  publishWalkRescheduled:
+    action: send
+    description: >
+      Emitted when a scheduled walk's time, length or dogs change. A change to
+      its notes alone emits nothing.
+    channel:
+      $ref: '#/channels/walkRescheduled'
+    messages:
+      - $ref: '#/channels/walkRescheduled/messages/WalkRescheduled'
   publishWalkCompleted:
     action: send
     description: Emitted when a walk is completed.
@@ -86,6 +102,35 @@ components:
             properties:
               walk_id: { type: string, format: uuid }
               walker_id: { type: string }
+              scheduled_at: { type: string, format: date-time }
+              duration_minutes: { type: integer, minimum: 1 }
+              dog_ids:
+                type: array
+                minItems: 1
+                items: { type: string, format: uuid }
+    WalkRescheduled:
+      name: WalkRescheduled
+      title: Walk rescheduled
+      payload:
+        type: object
+        required: [specversion, id, source, type, time, datacontenttype, data, subject]
+        additionalProperties: false
+        properties:
+          specversion: { type: string, const: '1.0' }
+          id: { type: string, format: uuid }
+          source: { type: string, const: /walks }
+          type: { type: string, const: com.hungovercoders.walks.rescheduled.v1 }
+          subject: { type: string, format: uuid }
+          time: { type: string, format: date-time }
+          datacontenttype: { type: string, const: application/json }
+          data:
+            type: object
+            required: [walk_id, walker_id, previous_scheduled_at, scheduled_at, duration_minutes, dog_ids]
+            additionalProperties: false
+            properties:
+              walk_id: { type: string, format: uuid }
+              walker_id: { type: string }
+              previous_scheduled_at: { type: string, format: date-time, description: When the walk was booked for before this change. }
               scheduled_at: { type: string, format: date-time }
               duration_minutes: { type: integer, minimum: 1 }
               dog_ids:

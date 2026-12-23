@@ -6,8 +6,9 @@ Accepted.
 
 ## Context
 
-`scheduleWalk`, `completeWalk` and `cancelWalk` each promise an event:
-a walk is never persisted without its `WalkScheduled`, never closed
+`scheduleWalk`, `updateWalk`, `completeWalk` and `cancelWalk` each promise
+an event: a walk is never persisted without its `WalkScheduled`, never moved
+without its `WalkRescheduled`, never closed
 without its `WalkCompleted` or `WalkCancelled`. The features say so in
 as many words ("succeed or fail together"). Cloudflare D1 and Cloudflare
 Queues are separate systems with no shared transaction, so a write to

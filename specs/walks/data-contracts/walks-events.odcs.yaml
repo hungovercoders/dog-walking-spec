@@ -2,7 +2,7 @@ apiVersion: v3.1.0
 kind: DataContract
 id: walks-events-history
 name: Walk events history
-version: 1.0.0
+version: 1.1.0
 status: active
 domain: Pet Care
 tenant: hungovercoders
@@ -10,7 +10,7 @@ description:
   purpose: >
     Append-only historical record of the Walk aggregate's events. One row
     per event, mirroring the AsyncAPI payloads on walks.scheduled.v1,
-    walks.completed.v1 and walks.cancelled.v1 field for field - the stream
+    walks.rescheduled.v1, walks.completed.v1 and walks.cancelled.v1 field for field - the stream
     is ephemeral, this table is the record.
   usage: >
     Walk history and workload analytics for the walker (walks per week,
@@ -136,6 +136,87 @@ schema:
         physicalType: json
         required: true
         description: The dogs booked on the walk - one or more dog ids.
+        items:
+          logicalType: string
+          physicalType: uuid
+
+  - name: walk_rescheduled_events
+    logicalType: object
+    physicalName: walk_rescheduled_events
+    physicalType: table
+    description: >
+      One row per WalkRescheduled event on walks.rescheduled.v1. A walk has a
+      row for each time its booking changed, and none if it never did.
+    relationships:
+      - id: reschedule_of_walk
+        from: walk_rescheduled_events.walk_id
+        to: walk_scheduled_events.walk_id
+    properties:
+      - name: event_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        unique: true
+        primaryKey: true
+        description: CloudEvents envelope id - the dedupe key.
+      - name: event_type
+        logicalType: string
+        physicalType: text
+        required: true
+        description: CloudEvents type, e.g. com.hungovercoders.walks.rescheduled.v1.
+      - name: event_source
+        logicalType: string
+        physicalType: text
+        required: true
+        description: CloudEvents source of the producing service.
+      - name: event_time
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        description: CloudEvents envelope time.
+      - name: walk_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        description: Not unique - a walk can be rescheduled more than once.
+      - name: walker_id
+        logicalType: string
+        physicalType: text
+        required: true
+        semanticType: dimension
+        description: The walker the walk belongs to, as the identity provider names them.
+      - name: previous_scheduled_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        description: When the walk was booked for before this change.
+      - name: scheduled_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        description: When the walk is booked for after this change.
+        partitioned: true
+        semanticType: dimension
+        synonyms:
+          - synonym: walk date
+      - name: duration_minutes
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Planned length of the walk in whole minutes, after this change.
+        synonyms:
+          - synonym: walk length
+        quality:
+          - type: sql
+            description: Walks are never planned for less than a minute.
+            dimension: conformity
+            query: SELECT COUNT(*) FROM walk_rescheduled_events WHERE duration_minutes < 1
+            mustBe: 0
+      - name: dog_ids
+        logicalType: array
+        physicalType: json
+        required: true
+        description: The dogs booked on the walk after this change - one or more dog ids.
         items:
           logicalType: string
           physicalType: uuid
@@ -306,6 +387,6 @@ team:
     role: owner
 
 support:
-  - channel: dataGriff/dog-walking-spec
+  - channel: hungovercoders/dog-walking-spec
     tool: other
-    url: https://github.com/dataGriff/dog-walking-spec/issues
+    url: https://github.com/hungovercoders/dog-walking-spec/issues

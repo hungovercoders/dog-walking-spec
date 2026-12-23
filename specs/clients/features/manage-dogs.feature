@@ -57,6 +57,12 @@ Feature: Managing dogs
     And the dog carries no date_of_birth
     And the dog's name, breed, notes and client_id are unchanged
 
+  Scenario: Empty optional details are the same as none
+    When the walker adds a dog with an empty breed and notes via createDog
+    Then the response status is 201
+    And the dog carries no breed
+    And the dog carries no notes
+
   Scenario: A dog with an open walk is not removed
     Given the client has a dog "Biscuit"
     And the walker has an open walk for "Biscuit"
