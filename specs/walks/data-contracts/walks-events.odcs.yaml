@@ -2,7 +2,7 @@ apiVersion: v3.1.0
 kind: DataContract
 id: walks-events-history
 name: Walk events history
-version: 1.2.0
+version: 1.3.0
 status: active
 domain: Pet Care
 tenant: hungovercoders
@@ -10,8 +10,9 @@ description:
   purpose: >
     Append-only historical record of the Walk aggregate's events. One row
     per event, mirroring the AsyncAPI payloads on walks.scheduled.v1,
-    walks.rescheduled.v1, walks.completed.v1 and walks.cancelled.v1 field for field - the stream
-    is ephemeral, this table is the record.
+    walks.rescheduled.v1, walks.completed.v1, walks.cancelled.v1 and
+    walks.reopened.v1 field for field - the stream is ephemeral, this table is
+    the record.
   usage: >
     Walk history and workload analytics for the walker (walks per week,
     minutes walked per dog, cancellation reasons), audit, and
@@ -20,7 +21,9 @@ description:
     for that.
   limitations: >
     Delivery upstream is at-least-once; rows are deduplicated on the
-    CloudEvents envelope id, so exactly one row per event. Events land
+    CloudEvents envelope id, so exactly one row per event. A completion or
+    cancellation the walker undid keeps its row: leave out the ones whose
+    event_id is a reversed_event_id in walk_reopened_events. Events land
     within minutes but ordering across event types is only guaranteed per
     walk_id. Rows hold identifiers, times, durations and cancel reasons
     only - never a name, contact detail, address or free text - so they
@@ -40,14 +43,16 @@ description:
 #     This is the event history of the Walk aggregate, one row per event,
 #     never updated in place. Count walks from walk_scheduled_events and
 #     treat walk_completed_events and walk_cancelled_events as separate
-#     facts joined on walk_id; a walk appears in exactly one of the latter
-#     two once it is closed, and in neither while it is still open. Every
-#     row carries the walker_id it belongs to - always filter by it.
+#     facts joined on walk_id. Leave out the rows whose event_id is a
+#     reversed_event_id in walk_reopened_events: the walker undid them.
+#     After that a walk appears in exactly one of the two once it is
+#     closed, and in neither while it is still open. Every row carries the walker_id it belongs to - always filter by it.
 #   verifiedStatements:
 #     - question: How many walks did a walker complete in a given week?
 #       answer: >
 #         Count rows in walk_completed_events where walker_id is the walker
-#         and completed_at falls in the week. The table is deduplicated on
+#         and completed_at falls in the week, leaving out those reversed in
+#         walk_reopened_events. The table is deduplicated on
 #         event_id, so no DISTINCT is needed.
 #     - question: How many minutes has a dog been walked?
 #       answer: >
@@ -229,7 +234,9 @@ schema:
     logicalType: object
     physicalName: walk_completed_events
     physicalType: table
-    description: One row per WalkCompleted event on walks.completed.v1.
+    description: >
+      One row per WalkCompleted event on walks.completed.v1. A completion that
+      was undone keeps its row, and is named in walk_reopened_events.
     # Declared, not inferred: a completion always refers to a walk this
     # record already carries. The catalog draws the ER edge from this.
     relationships:
@@ -263,7 +270,7 @@ schema:
         logicalType: string
         physicalType: uuid
         required: true
-        unique: true
+        description: Not unique - a walk reopened after closing can be closed again.
       - name: walker_id
         logicalType: string
         physicalType: text
@@ -307,7 +314,9 @@ schema:
     logicalType: object
     physicalName: walk_cancelled_events
     physicalType: table
-    description: One row per WalkCancelled event on walks.cancelled.v1.
+    description: >
+      One row per WalkCancelled event on walks.cancelled.v1. A cancellation
+      that was undone keeps its row, and is named in walk_reopened_events.
     relationships:
       - id: cancellation_of_walk
         from: walk_cancelled_events.walk_id
@@ -339,7 +348,7 @@ schema:
         logicalType: string
         physicalType: uuid
         required: true
-        unique: true
+        description: Not unique - a walk reopened after closing can be closed again.
       - name: walker_id
         logicalType: string
         physicalType: text
@@ -378,6 +387,83 @@ schema:
             description: Every reason is one of the declared values.
             dimension: conformity
             validValues: [client_request, walker_unavailable, bad_weather, dog_unwell]
+
+  - name: walk_reopened_events
+    logicalType: object
+    physicalName: walk_reopened_events
+    physicalType: table
+    description: >
+      One row per WalkReopened event on walks.reopened.v1 - a completion or
+      cancellation the walker undid because it was a mistake.
+    relationships:
+      - id: reopening_of_walk
+        from: walk_reopened_events.walk_id
+        to: walk_scheduled_events.walk_id
+    properties:
+      - name: event_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        unique: true
+        primaryKey: true
+        description: CloudEvents envelope id - the dedupe key.
+      - name: event_type
+        logicalType: string
+        physicalType: text
+        required: true
+        description: CloudEvents type, e.g. com.hungovercoders.walks.reopened.v1.
+      - name: event_source
+        logicalType: string
+        physicalType: text
+        required: true
+        description: CloudEvents source of the producing service.
+      - name: event_time
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        description: CloudEvents envelope time.
+      - name: walk_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        description: Not unique - a walk can be reopened more than once.
+      - name: walker_id
+        logicalType: string
+        physicalType: text
+        required: true
+        semanticType: dimension
+        description: The walker the walk belongs to, as the identity provider names them.
+      - name: scheduled_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        semanticType: dimension
+        description: When the walk is booked for.
+      - name: reopened_at
+        logicalType: date
+        physicalType: timestamp
+        required: true
+        partitioned: true
+        semanticType: dimension
+      - name: reversed_event_id
+        logicalType: string
+        physicalType: uuid
+        required: true
+        description: >
+          The event_id of the row in walk_completed_events or
+          walk_cancelled_events that this undoes.
+      - name: reversed_status
+        logicalType: string
+        physicalType: text
+        required: true
+        description: >
+          The status the walk had until it was reopened, and so which table the
+          row this undoes is in.
+        quality:
+          - rule: validValues
+            description: Only a completion or a cancellation can be undone.
+            dimension: conformity
+            validValues: [completed, cancelled]
 
 slaProperties:
   - property: latency

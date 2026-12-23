@@ -160,3 +160,84 @@ Feature: Walking, completing and cancelling walks
     When the walk is cancelled because "walker_unavailable" via cancelWalk
     Then the history table walk_cancelled_events carries one row for the walk with its cancelled_at and reason
     And the history table walk_completed_events carries no row for the walk
+
+  Scenario: A mistaken start is undone
+    Given the walk was started via startWalk
+    When the walk is reopened via reopenWalk
+    Then the response status is 200
+    And the walk status is "scheduled"
+    And the walk carries no started_at when fetched via getWalk
+    And no "WalkReopened" event is published for the walk
+
+  Scenario: A mistaken completion is undone
+    Given the walk was started via startWalk
+    And the walk was completed with the report "Wrong button" via completeWalk
+    When the walk is reopened via reopenWalk
+    Then the response status is 200
+    And the walk status is "in_progress"
+    And the walk still carries its started_at
+    And the walk carries no completed_at or completion_notes when fetched via getWalk
+    And a "WalkReopened" event is guaranteed to be published for the walk
+
+  Scenario Outline: A walk that was never started goes back to scheduled
+    Given the walk was <closed>
+    When the walk is reopened via reopenWalk
+    Then the response status is 200
+    And the walk status is "scheduled"
+    And the walk carries no completed_at, cancelled_at or cancellation_reason when fetched via getWalk
+
+    Examples:
+      | closed                                         |
+      | completed via completeWalk                     |
+      | cancelled because "client_request" via cancelWalk |
+
+  Scenario: A cancelled walk that was under way goes back to in progress
+    Given the walk was started via startWalk
+    And the walk was cancelled because "dog_unwell" via cancelWalk
+    When the walk is reopened via reopenWalk
+    Then the response status is 200
+    And the walk status is "in_progress"
+
+  Scenario: There is nothing to undo on a scheduled walk
+    When the walk is reopened via reopenWalk
+    Then the response status is 409
+    And the problem body carries an error_code and message
+
+  Scenario Outline: Undo is only offered for 10 minutes
+    Given the walk was <changed>
+    And <minutes> minutes have passed
+    When the walk is reopened via reopenWalk
+    Then the response status is <status>
+
+    Examples:
+      | changed                                        | minutes | status |
+      | started via startWalk                          | 9       | 200    |
+      | started via startWalk                          | 11      | 409    |
+      | completed via completeWalk                     | 9       | 200    |
+      | completed via completeWalk                     | 11      | 409    |
+      | cancelled because "bad_weather" via cancelWalk | 11      | 409    |
+
+  Scenario: A walk is not reopened for a dog that has left the roster
+    Given the walk was cancelled because "client_request" via cancelWalk
+    And the dog was archived via archiveDog
+    When the walk is reopened via reopenWalk
+    Then the response status is 409
+    And the walk status is still "cancelled" when fetched via getWalk
+
+  Scenario: Reopening is a CloudEvents envelope that names what it reverses
+    Given the walk was cancelled because "bad_weather" via cancelWalk
+    When the walk is reopened via reopenWalk
+    Then a "WalkReopened" event is published on "walks.reopened.v1"
+    And the envelope carries specversion "1.0", a unique id and a time
+    And the envelope source is /walks and its type is com.hungovercoders.walks.reopened.v1
+    And the envelope subject is the walk_id, with datacontenttype "application/json"
+    And the data carries the walk_id, walker_id, scheduled_at, reopened_at, reversed_event_id and reversed_status
+    And its reversed_event_id is that of the walk's "WalkCancelled" event, and its reversed_status is "cancelled"
+
+  Scenario: The history keeps the mistake, its reversal and what really happened
+    Given the walk was completed via completeWalk
+    And the walk was reopened via reopenWalk
+    When the walk is cancelled because "bad_weather" via cancelWalk
+    Then the history table walk_reopened_events carries one row for the walk with its reopened_at, reversed_event_id and reversed_status
+    And the history table walk_completed_events carries one row for the walk with that reversed_event_id as its event_id
+    And the history table walk_cancelled_events carries one row for the walk with its cancelled_at and reason

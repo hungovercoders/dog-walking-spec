@@ -320,3 +320,12 @@ operations:
             "breed": "Whippet",
             "created_at": "2026-08-01T09:05:00Z"
           }
+  'DELETE /account':
+    # A walker of its own, so replaying the examples against a real service
+    # does not delete the records the other examples use.
+    closed:
+      request:
+        headers:
+          Authorization: Bearer test:walker-leaving
+      response:
+        status: "204"
