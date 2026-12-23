@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Clients API
-  version: 1.1.0
+  version: 1.2.0
 operations:
   'GET /clients':
     roster:
@@ -22,6 +22,8 @@ operations:
                 "phone": "+44 7700 900001",
                 "address": "1 Park Lane, Cardiff",
                 "notes": "Key under the plant pot",
+                "vet_name": "Riverside Vets",
+                "vet_phone": "+44 29 2000 0001",
                 "created_at": "2026-10-01T09:00:00Z"
               },
               {
@@ -42,7 +44,9 @@ operations:
             "email": "alice@example.com",
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
-            "notes": "Key under the plant pot"
+            "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001"
           }
       response:
         status: "201"
@@ -55,6 +59,8 @@ operations:
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
   'GET /clients/{client_id}':
@@ -73,6 +79,8 @@ operations:
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
     not_found:
@@ -109,6 +117,8 @@ operations:
             "phone": "+44 7700 900002",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
   'DELETE /clients/{client_id}':
@@ -138,6 +148,7 @@ operations:
                 "breed": "Cockapoo",
                 "date_of_birth": "2022-05-14",
                 "notes": "Pulls on the lead near squirrels",
+                "cautions": ["pulls_on_lead"],
                 "created_at": "2026-10-01T09:05:00Z"
               },
               {
@@ -160,7 +171,8 @@ operations:
             "name": "Biscuit",
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
-            "notes": "Pulls on the lead near squirrels"
+            "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"]
           }
       response:
         status: "201"
@@ -173,6 +185,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
   'GET /dogs/{dog_id}':
@@ -191,6 +204,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
     not_found:
@@ -227,6 +241,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Now fine with squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
   'DELETE /dogs/{dog_id}':

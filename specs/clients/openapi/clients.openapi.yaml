@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Clients API
-  version: 1.1.0
+  version: 1.2.0
   description: >
     The walker's roster: clients and the dogs that belong to them. Every
     operation acts on behalf of the signed-in walker and only ever sees
@@ -23,8 +23,16 @@ paths:
     get:
       operationId: listClients
       summary: List the walker's clients
-      description: Every client belonging to the signed-in walker, newest first.
+      description: >
+        Every client belonging to the signed-in walker, newest first. Archived
+        clients are left out unless include_archived is true.
       tags: [clients]
+      parameters:
+        - name: include_archived
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Also list archived clients, which are otherwise left out.
       responses:
         '200':
           description: The walker's clients.
@@ -32,14 +40,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClientList'
+        '400':
+          description: Malformed filter - an include_archived that is not true or false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthenticated'
     post:
       operationId: createClient
       summary: Add a client
       description: >
-        Adds a client to the signed-in walker's roster. An empty phone,
-        address or notes is the same as leaving it out.
+        Adds a client to the signed-in walker's roster. An empty
+        optional field is the same as leaving it out, except email, which must
+        be an email address.
       tags: [clients]
       requestBody:
         required: true
@@ -117,10 +132,12 @@ paths:
       operationId: deleteClient
       summary: Remove a client
       description: >
-        Removes a client and every dog that belongs to them. A client whose
+        Permanently removes a client and every dog that belongs to them,
+        archived or not. To keep the record, archive them instead. A client whose
         dog is booked on an open walk (scheduled or in progress) is not
-        removed: complete or cancel that walk first. Closed walks are
-        history and are not touched.
+        removed: complete or cancel that walk first. Their closed
+        walks stay in the walk history without their notes and completion_notes,
+        which are erased because they may describe the client or their home.
       tags: [clients]
       responses:
         '204':
@@ -132,13 +149,77 @@ paths:
         '409':
           $ref: '#/components/responses/DogHasOpenWalks'
 
+  /clients/{client_id}/archive:
+    parameters:
+      - name: client_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: archiveClient
+      summary: Archive a client
+      description: >
+        Takes a client who is no longer walked for off the roster without
+        losing their record: archived_at is set on them and on each of their
+        dogs that was not archived already. They can still be fetched, updated,
+        restored or deleted. Archiving an archived client changes nothing.
+        Refused while one of their dogs is booked on an open walk, as removing
+        them is.
+      tags: [clients]
+      responses:
+        '200':
+          description: The archived client.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/ClientNotFound'
+        '409':
+          $ref: '#/components/responses/DogHasOpenWalks'
+
+  /clients/{client_id}/restore:
+    parameters:
+      - name: client_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: restoreClient
+      summary: Restore a client
+      description: >
+        Puts an archived client back on the roster, with the dogs that were
+        archived along with them. A dog archived on its own before that stays
+        archived. Restoring a client who is not archived changes nothing.
+      tags: [clients]
+      responses:
+        '200':
+          description: The restored client.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/ClientNotFound'
+
   /dogs:
     get:
       operationId: listDogs
       summary: List the walker's dogs
-      description: Every dog across the walker's clients, optionally one client's.
+      description: >
+        Every dog across the walker's clients, optionally one client's.
+        Archived dogs are left out unless include_archived is true.
       tags: [dogs]
       parameters:
+        - name: include_archived
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Also list archived dogs, which are otherwise left out.
         - name: client_id
           in: query
           required: false
@@ -151,14 +232,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DogList'
+        '400':
+          description: Malformed filter - an include_archived that is not true or false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthenticated'
     post:
       operationId: createDog
       summary: Add a dog
       description: >
-        Adds a dog to one of the walker's clients. An empty breed or notes is
-        the same as leaving it out.
+        Adds a dog to one of the walker's clients. An empty breed,
+        notes or list of cautions is the same as leaving it out.
       tags: [dogs]
       requestBody:
         required: true
@@ -174,7 +261,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dog'
         '400':
-          description: Invalid dog - a blank name, a date_of_birth in the future, or a client_id that is not one of the walker's clients.
+          description: Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, or an unknown or repeated caution.
           content:
             application/json:
               schema:
@@ -223,7 +310,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dog'
         '400':
-          description: Invalid update - a blank name or a date_of_birth in the future.
+          description: Invalid update - a blank name, a date_of_birth in the future, or an unknown or repeated caution.
           content:
             application/json:
               schema:
@@ -236,7 +323,8 @@ paths:
       operationId: deleteDog
       summary: Remove a dog
       description: >
-        Removes a dog. A dog booked on an open walk (scheduled or in
+        Permanently removes a dog, archived or not. To keep the record, archive
+        it instead. A dog booked on an open walk (scheduled or in
         progress) is not removed: complete or cancel that walk first. Closed
         walks are history and are not touched.
       tags: [dogs]
@@ -249,6 +337,67 @@ paths:
           $ref: '#/components/responses/DogNotFound'
         '409':
           $ref: '#/components/responses/DogHasOpenWalks'
+
+  /dogs/{dog_id}/archive:
+    parameters:
+      - name: dog_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: archiveDog
+      summary: Archive a dog
+      description: >
+        Takes a dog that is no longer walked off the roster without losing its
+        record, so its past walks still show its name. It cannot be booked
+        while archived. Archiving an archived dog changes nothing. Refused
+        while the dog is booked on an open walk, as removing it is.
+      tags: [dogs]
+      responses:
+        '200':
+          description: The archived dog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dog'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/DogNotFound'
+        '409':
+          $ref: '#/components/responses/DogHasOpenWalks'
+
+  /dogs/{dog_id}/restore:
+    parameters:
+      - name: dog_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: restoreDog
+      summary: Restore a dog
+      description: >
+        Puts an archived dog back on the roster. Refused while its client is
+        archived: restore the client first. Restoring a dog that is not
+        archived changes nothing.
+      tags: [dogs]
+      responses:
+        '200':
+          description: The restored dog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dog'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/DogNotFound'
+        '409':
+          description: The dog's client is archived (error_code client_archived).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
 components:
   securitySchemes:
@@ -280,7 +429,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     DogHasOpenWalks:
-      description: A dog to be removed is booked on an open walk (error_code dog_has_open_walks).
+      description: A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks).
       content:
         application/json:
           schema:
@@ -294,7 +443,7 @@ components:
       properties:
         error_code:
           type: string
-          description: Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, unauthenticated).
+          description: Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, client_archived, unauthenticated).
         message:
           type: string
           description: Human-readable explanation of the failure.
@@ -310,6 +459,18 @@ components:
         phone: { type: string }
         address: { type: string }
         notes: { type: string }
+        vet_name:
+          type: string
+          description: The practice the client's dogs are registered with.
+        vet_phone: { type: string }
+        emergency_contact_name:
+          type: string
+          description: Who to reach when the client cannot be.
+        emergency_contact_phone: { type: string }
+        archived_at:
+          type: string
+          format: date-time
+          description: When they were archived; absent while they are on the roster.
         created_at: { type: string, format: date-time }
 
     ClientList:
@@ -332,6 +493,10 @@ components:
         phone: { type: string }
         address: { type: string }
         notes: { type: string }
+        vet_name: { type: string }
+        vet_phone: { type: string }
+        emergency_contact_name: { type: string }
+        emergency_contact_phone: { type: string }
 
     UpdateClientRequest:
       type: object
@@ -349,6 +514,10 @@ components:
         phone: { type: string }
         address: { type: string }
         notes: { type: string }
+        vet_name: { type: string }
+        vet_phone: { type: string }
+        emergency_contact_name: { type: string }
+        emergency_contact_phone: { type: string }
 
     Dog:
       type: object
@@ -361,6 +530,12 @@ components:
         breed: { type: string }
         date_of_birth: { type: string, format: date }
         notes: { type: string }
+        cautions:
+          $ref: '#/components/schemas/DogCautions'
+        archived_at:
+          type: string
+          format: date-time
+          description: When it was archived; absent while it is on the roster.
         created_at: { type: string, format: date-time }
 
     DogList:
@@ -383,12 +558,15 @@ components:
         breed: { type: string }
         date_of_birth: { type: string, format: date }
         notes: { type: string }
+        cautions:
+          $ref: '#/components/schemas/DogCautions'
 
     UpdateDogRequest:
       type: object
       description: >
         Fields left out are unchanged. An empty string clears an optional
-        field, which is then absent from the dog.
+        field, and an empty list clears the cautions; what is cleared is then
+        absent from the dog.
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1 }
@@ -399,3 +577,15 @@ components:
             - { format: date }
             - { maxLength: 0 }
         notes: { type: string }
+        cautions:
+          $ref: '#/components/schemas/DogCautions'
+
+    DogCautions:
+      type: array
+      uniqueItems: true
+      description: >
+        What to watch for with this dog, from a fixed list, so an app can act on
+        it; the detail goes in notes. Absent when there are none.
+      items:
+        type: string
+        enum: [reactive_to_dogs, reactive_to_people, escape_risk, pulls_on_lead, senior, medical]

@@ -81,6 +81,74 @@ Feature: Managing dogs
     When the walker adds a dog for that client_id born on the date it already is in the furthest-ahead time zone via createDog
     Then the response status is 201
 
+  Scenario: A dog's cautions are recorded from a fixed list
+    When the walker adds a dog with the cautions "reactive_to_dogs" and "senior" via createDog
+    Then the response status is 201
+    And the dog's cautions are "reactive_to_dogs" and "senior"
+
+  Scenario: A dog's cautions can be changed and cleared
+    Given the client has a dog "Biscuit"
+    When the dog's cautions are changed to "escape_risk" via updateDog
+    Then the response status is 200
+    And the dog's cautions are "escape_risk"
+    And clearing the cautions with an empty list via updateDog leaves the dog with none
+
+  Scenario Outline: Every declared caution is accepted
+    When the walker adds a dog with the caution "<caution>" via createDog
+    Then the response status is 201
+    And the dog's cautions are "<caution>"
+
+    Examples:
+      | caution            | meaning                                          |
+      | reactive_to_dogs   | may react to other dogs                          |
+      | reactive_to_people | may react to people                              |
+      | escape_risk        | may slip a collar, a door or a gate              |
+      | pulls_on_lead      | pulls hard on the lead                           |
+      | senior             | older, so needs a gentler walk                   |
+      | medical            | has a condition to know about, given in the notes |
+
+  Scenario: An archived dog leaves the roster but keeps its record
+    Given the client has a dog "Biscuit"
+    When the dog is archived via archiveDog
+    Then the response status is 200
+    And the dog carries an archived_at
+    And "Biscuit" is not listed via listDogs
+    And "Biscuit" is listed via listDogs with include_archived
+    And fetching the dog via getDog returns 200
+
+  Scenario: An archived dog is restored
+    Given the client has a dog "Biscuit"
+    And the dog "Biscuit" was archived via archiveDog
+    When the dog is restored via restoreDog
+    Then the response status is 200
+    And the dog carries no archived_at
+    And "Biscuit" is listed via listDogs
+
+  Scenario: A dog with an open walk is not archived
+    Given the client has a dog "Biscuit"
+    And the walker has an open walk for "Biscuit"
+    When the dog is archived via archiveDog
+    Then the response status is 409
+    And the problem body carries an error_code and message
+    And "Biscuit" is listed via listDogs
+
+  Scenario: A dog is not restored while its client is archived
+    Given the client has a dog "Biscuit"
+    And the client was archived via archiveClient
+    When the dog is restored via restoreDog
+    Then the response status is 409
+    And the problem body carries an error_code and message
+
+  Scenario: Another walker's dog cannot be archived
+    Given the walker "walker-omar" has a client "Priya Patel" with a dog "Mango"
+    When the walker "walker-anna" archives that dog_id via archiveDog
+    Then the response status is 404
+
+  Scenario: Dogs are only listed for a well-formed filter
+    When the dogs are listed via listDogs with an include_archived that is not true or false
+    Then the response status is 400
+    And the problem body carries an error_code and message
+
   Scenario: Fetching an unknown dog returns 404
     When an unknown dog_id is fetched via getDog
     Then the response status is 404
@@ -102,3 +170,6 @@ Feature: Managing dogs
       | a blank name                                   |
       | a date_of_birth in the future                  |
       | a client_id that is not one of the walker's clients |
+      | the client_id of an archived client            |
+      | a caution that is not on the list              |
+      | the same caution twice                         |
