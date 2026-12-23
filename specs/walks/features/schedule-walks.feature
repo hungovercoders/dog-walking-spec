@@ -246,3 +246,11 @@ Feature: Scheduling walks
       | a dog_id that is not one of the walker's dogs |
       | a dog_id of an archived dog                 |
       | a duration_minutes of 0                     |
+      | a duration_minutes of 1441                  |
+      | 21 dog_ids                                  |
+      | notes of 4001 characters                    |
+
+  Scenario: A walk at the limits is accepted
+    When the walker schedules a 1440 minute walk for "Biscuit" with notes of 4000 characters via scheduleWalk
+    Then the response status is 201
+    And the walk carries those notes and duration_minutes 1440
