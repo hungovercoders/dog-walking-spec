@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Walks
-  version: 1.1.0
+  version: 1.2.0
 operations:
   'SEND publishWalkScheduled':
     scheduled:
@@ -85,5 +85,26 @@ operations:
               "scheduled_at": "2026-11-05T09:00:00Z",
               "cancelled_at": "2026-11-05T07:30:00Z",
               "reason": "bad_weather"
+            }
+          }
+  'SEND publishWalkReopened':
+    reopened:
+      eventMessage:
+        payload: |-
+          {
+            "specversion": "1.0",
+            "id": "aaaaaaaa-5555-4555-8555-aaaaaaaaaaaa",
+            "source": "/walks",
+            "type": "com.hungovercoders.walks.reopened.v1",
+            "subject": "66666666-6666-4666-8666-666666666666",
+            "time": "2026-11-05T07:31:00Z",
+            "datacontenttype": "application/json",
+            "data": {
+              "walk_id": "66666666-6666-4666-8666-666666666666",
+              "walker_id": "user_2walkeranna",
+              "scheduled_at": "2026-11-05T09:00:00Z",
+              "reopened_at": "2026-11-05T07:31:00Z",
+              "reversed_event_id": "aaaaaaaa-3333-4333-8333-aaaaaaaaaaaa",
+              "reversed_status": "cancelled"
             }
           }

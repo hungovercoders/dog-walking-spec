@@ -38,6 +38,14 @@ event or a history table.
 An emergency contact is a person too. Their details go with the client's,
 and the walker should tell them, or ask the client to, that they are held.
 
+**Closing an account.** `closeAccount` deletes everything held for the walker,
+walk history included. It comes before the sign-in is deleted in Clerk: the
+other way round, nobody could sign in to finish the job. If the sign-in cannot
+be deleted afterwards, what is left is an empty account, and closing it again is
+harmless. Deleting a user directly in Clerk does not reach this system, so close
+the account in the app first. With one walker, who runs the app, a webhook to
+catch that is not worth keeping; it is needed before anyone else can sign up.
+
 Backups are the exception to "at once": D1 Time Travel can restore the
 database to a moment in the last 30 days (7 on Cloudflare's free plan), so
 erased data is beyond use after that. After a restore, any removal made since

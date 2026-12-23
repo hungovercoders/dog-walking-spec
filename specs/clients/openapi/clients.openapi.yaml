@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Clients API
-  version: 1.2.0
+  version: 1.3.0
   description: >
     The walker's roster: clients and the dogs that belong to them. Every
     operation acts on behalf of the signed-in walker and only ever sees
@@ -14,6 +14,8 @@ tags:
     description: The people a walker walks for.
   - name: dogs
     description: The dogs a client owns.
+  - name: account
+    description: Everything held for the signed-in walker.
 
 security:
   - bearer_auth: []
@@ -398,6 +400,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Problem'
+
+  /account:
+    delete:
+      operationId: closeAccount
+      summary: Close the walker's account
+      description: >
+        Permanently deletes everything held for the signed-in walker, in every
+        service: their clients, dogs and walks, open walks included, and the
+        walk history. Nothing is kept and it cannot be undone, so offer a copy
+        first: listClients and listDogs with include_archived, and listWalks,
+        together return all of the walker's records. The walker's sign-in is
+        not touched; it belongs to the identity provider, and is best removed
+        after this succeeds. Closing an account that holds nothing succeeds.
+      tags: [account]
+      parameters:
+        - name: confirm
+          in: query
+          required: true
+          schema: { type: string, enum: [delete_everything] }
+          description: Says that this is meant. A request without it changes nothing.
+      responses:
+        '204':
+          description: Nothing is held for the walker any more.
+        '400':
+          description: confirm is missing or is not delete_everything. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
 
 components:
   securitySchemes:
