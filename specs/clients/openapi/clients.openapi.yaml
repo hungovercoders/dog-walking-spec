@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Clients API
-  version: 1.0.0
+  version: 1.1.0
   description: >
     The walker's roster: clients and the dogs that belong to them. Every
     operation acts on behalf of the signed-in walker and only ever sees
@@ -37,7 +37,9 @@ paths:
     post:
       operationId: createClient
       summary: Add a client
-      description: Adds a client to the signed-in walker's roster.
+      description: >
+        Adds a client to the signed-in walker's roster. An empty phone,
+        address or notes is the same as leaving it out.
       tags: [clients]
       requestBody:
         required: true
@@ -154,7 +156,9 @@ paths:
     post:
       operationId: createDog
       summary: Add a dog
-      description: Adds a dog to one of the walker's clients.
+      description: >
+        Adds a dog to one of the walker's clients. An empty breed or notes is
+        the same as leaving it out.
       tags: [dogs]
       requestBody:
         required: true

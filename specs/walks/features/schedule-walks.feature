@@ -89,6 +89,64 @@ Feature: Scheduling walks
     And the walk's dog_ids and notes are unchanged
     And the walk status is still "scheduled"
 
+  Scenario: A reschedule and its event are guaranteed together
+    Given the walker scheduled a walk for "Biscuit"
+    When the walk's scheduled_at and duration_minutes are changed via updateWalk
+    Then the response status is 200
+    And a "WalkRescheduled" event is guaranteed to be published for the walk
+
+  Scenario: The reschedule and its event succeed or fail together
+    Given the walker scheduled a walk for "Biscuit"
+    And event publication is unavailable
+    When the walk's scheduled_at and duration_minutes are changed via updateWalk
+    Then the response status is 200
+    And the "WalkRescheduled" event is published once publication recovers
+
+  Scenario: A reschedule is a CloudEvents envelope too
+    Given the walker scheduled a walk for "Biscuit"
+    When the walk's scheduled_at and duration_minutes are changed via updateWalk
+    Then a "WalkRescheduled" event is published on "walks.rescheduled.v1"
+    And the envelope carries specversion "1.0", a unique id and a time
+    And the envelope source is /walks and its type is com.hungovercoders.walks.rescheduled.v1
+    And the envelope subject is the walk_id, with datacontenttype "application/json"
+    And the data carries the walk_id, walker_id, previous_scheduled_at, scheduled_at, duration_minutes and dog_ids
+    And the data's previous_scheduled_at is the old time and its scheduled_at and duration_minutes are the new values
+    And handlers dedupe on the envelope id, not the natural key
+
+  Scenario Outline: Each change to when, how long or which dogs is an event
+    Given the walker scheduled a walk for "Biscuit"
+    When the walk's <field> is changed to a new value via updateWalk
+    Then the response status is 200
+    And 1 "WalkRescheduled" event is committed for the walk
+
+    Examples:
+      | field            |
+      | scheduled_at     |
+      | duration_minutes |
+      | dog_ids          |
+
+  Scenario Outline: An update that does not move the booking publishes nothing
+    Given the walker scheduled a walk for "Biscuit"
+    When the walk is updated with <update> via updateWalk
+    Then the response status is 200
+    And 0 "WalkRescheduled" events are committed for the walk
+
+    Examples:
+      | update                                                       |
+      | new notes only                                               |
+      | the scheduled_at, duration_minutes and dog_ids it already has |
+
+  Scenario: Every reschedule lands in the walk history
+    Given the walker scheduled a walk for "Biscuit"
+    When the walk is rescheduled twice via updateWalk
+    Then the history table walk_rescheduled_events carries 2 rows for the walk, each with its event_id, event_type, event_source, event_time, walk_id, walker_id, previous_scheduled_at, scheduled_at, duration_minutes and dog_ids
+    And the history table walk_scheduled_events still carries the time the walk was first booked for
+
+  Scenario: Empty notes are the same as none
+    When the walker schedules a walk for "Biscuit" with empty notes via scheduleWalk
+    Then the response status is 201
+    And the walk carries no notes
+
   Scenario: A scheduled walk's notes can be cleared
     Given the walker scheduled a walk for "Biscuit"
     When the walk's notes are cleared with an empty string via updateWalk

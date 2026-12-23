@@ -53,6 +53,13 @@ Feature: Managing clients
     And the client carries no email
     And the client's name, phone, address and notes are unchanged
 
+  Scenario: Empty optional details are the same as none
+    When the walker adds a client with an empty phone, address and notes via createClient
+    Then the response status is 201
+    And the client carries no phone
+    And the client carries no address
+    And the client carries no notes
+
   Scenario: A client whose dog has an open walk is not removed
     Given the walker has a client "Alice Ahmed" with a dog "Biscuit"
     And the walker has an open walk for "Biscuit"

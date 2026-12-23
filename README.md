@@ -27,12 +27,12 @@ and gated. Built on [sysspec](https://github.com/hungovercoders/sysspec).
 
 `specs/system.yaml` describes the whole: a solo dog walker's back office.
 Two services make it up, both implemented by
-[dog-walking-api](https://github.com/dataGriff/dog-walking-api) and
-consumed by [dog-walking-web](https://github.com/dataGriff/dog-walking-web):
+[dog-walking-api](https://github.com/hungovercoders/dog-walking-api) and
+consumed by [dog-walking-web](https://github.com/hungovercoders/dog-walking-web):
 
 - **clients** - the roster: Client and Dog aggregates over HTTP.
 - **walks** - the Walk aggregate: scheduling and lifecycle over HTTP,
-  `WalkScheduled` / `WalkCompleted` / `WalkCancelled` as CloudEvents, and
+  `WalkScheduled` / `WalkRescheduled` / `WalkCompleted` / `WalkCancelled` as CloudEvents, and
   the walk history as an ODCS data contract.
 
 Every operation carries the signed-in walker's bearer token and only ever
