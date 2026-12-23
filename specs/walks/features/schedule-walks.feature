@@ -80,6 +80,57 @@ Feature: Scheduling walks
       | a scheduled_from that is not a date-time |
       | a scheduled_to that is not a date-time   |
       | a status outside the declared statuses   |
+      | a dog_id that is not a uuid              |
+      | a client_id that is not a uuid           |
+      | an order outside the declared orders     |
+      | a limit of 0                             |
+      | a limit of 101                           |
+      | a cursor this API did not issue          |
+
+  Scenario: Walks are listed for one dog
+    Given the walker scheduled a walk for "Biscuit"
+    And the walker scheduled a walk for "Rex"
+    When the walks are listed via listWalks with the dog_id of "Biscuit"
+    Then the response status is 200
+    And the walks list carries the "Biscuit" walk but not the "Rex" walk
+
+  Scenario: Walks are listed for one client
+    Given the walker scheduled a walk for "Biscuit"
+    And the walker scheduled a walk for "Mango", another client's dog
+    When the walks are listed via listWalks with the client_id of the owner of "Biscuit"
+    Then the response status is 200
+    And the walks list carries the "Biscuit" walk but not the "Mango" walk
+
+  Scenario: A client's history keeps the walks of a dog since removed
+    Given the walker scheduled a walk for "Biscuit" and cancelled it because "client_request"
+    And the dog "Biscuit" was removed via deleteDog
+    When the walks are listed via listWalks with the client_id of the owner of "Biscuit"
+    Then the response status is 200
+    And the walks list carries the "Biscuit" walk
+
+  Scenario: Another walker's dog has no walks to list
+    Given the walker "walker-omar" scheduled a walk for their dog "Mango"
+    When the walker "walker-anna" lists walks with the dog_id of "Mango" via listWalks
+    Then the response status is 200
+    And the walks list is empty
+
+  Scenario: Walks are listed latest first
+    Given the walker scheduled a walk for "Biscuit" at "2026-11-02T09:00:00Z"
+    And the walker scheduled a walk for "Rex" at "2026-11-01T09:00:00Z"
+    When the walks are listed via listWalks with order "latest_first"
+    Then the response status is 200
+    And the walks list carries the "Biscuit" walk before the "Rex" walk
+
+  Scenario Outline: Walks are listed a page at a time
+    Given the walker scheduled 5 walks for "Biscuit", two of them at the same time
+    When the walks are listed a page at a time via listWalks with limit 2 and order "<order>"
+    Then there are 3 pages, and only the last carries no next_cursor
+    And the pages together are the same walks, in the same order, as listing them without a limit
+
+    Examples:
+      | order         |
+      | soonest_first |
+      | latest_first  |
 
   Scenario: A scheduled walk is rescheduled in place
     Given the walker scheduled a walk for "Biscuit"
@@ -147,6 +198,20 @@ Feature: Scheduling walks
     Then the response status is 201
     And the walk carries no notes
 
+  Scenario: A scheduled walk is not moved to an archived dog
+    Given the walker scheduled a walk for "Biscuit"
+    And the dog "Rex" was archived via archiveDog
+    When the walk's dog_ids are changed to "Rex" via updateWalk
+    Then the response status is 400
+    And the problem body carries an error_code and message
+
+  Scenario: Walks of an archived dog are still listed
+    Given the walker scheduled a walk for "Biscuit" and cancelled it because "client_request"
+    And the dog "Biscuit" was archived via archiveDog
+    When the walks are listed via listWalks with the dog_id of "Biscuit"
+    Then the response status is 200
+    And the walks list carries the "Biscuit" walk
+
   Scenario: A scheduled walk's notes can be cleared
     Given the walker scheduled a walk for "Biscuit"
     When the walk's notes are cleared with an empty string via updateWalk
@@ -179,4 +244,5 @@ Feature: Scheduling walks
       | problem                                     |
       | no dog_ids                                  |
       | a dog_id that is not one of the walker's dogs |
+      | a dog_id of an archived dog                 |
       | a duration_minutes of 0                     |

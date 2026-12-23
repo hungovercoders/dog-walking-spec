@@ -35,6 +35,10 @@ consumed by [dog-walking-web](https://github.com/hungovercoders/dog-walking-web)
   `WalkScheduled` / `WalkRescheduled` / `WalkCompleted` / `WalkCancelled` as CloudEvents, and
   the walk history as an ODCS data contract.
 
+Clients' details are personal data. Who is responsible for them, how long they
+are kept, and what the walker still has to do is recorded in
+[ADR-002](specs/clients/docs/adr-002-data-protection.md).
+
 Every operation carries the signed-in walker's bearer token and only ever
 sees that walker's records; the specs name the scheme (`bearer_auth`),
 the implementation picks the identity provider.

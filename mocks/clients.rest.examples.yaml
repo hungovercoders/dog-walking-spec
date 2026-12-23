@@ -2,7 +2,7 @@ apiVersion: mocks.microcks.io/v1alpha1
 kind: APIExamples
 metadata:
   name: Clients API
-  version: 1.1.0
+  version: 1.2.0
 operations:
   'GET /clients':
     roster:
@@ -22,6 +22,8 @@ operations:
                 "phone": "+44 7700 900001",
                 "address": "1 Park Lane, Cardiff",
                 "notes": "Key under the plant pot",
+                "vet_name": "Riverside Vets",
+                "vet_phone": "+44 29 2000 0001",
                 "created_at": "2026-10-01T09:00:00Z"
               },
               {
@@ -42,7 +44,9 @@ operations:
             "email": "alice@example.com",
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
-            "notes": "Key under the plant pot"
+            "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001"
           }
       response:
         status: "201"
@@ -55,6 +59,8 @@ operations:
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
   'GET /clients/{client_id}':
@@ -73,6 +79,8 @@ operations:
             "phone": "+44 7700 900001",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
     not_found:
@@ -109,6 +117,8 @@ operations:
             "phone": "+44 7700 900002",
             "address": "1 Park Lane, Cardiff",
             "notes": "Key under the plant pot",
+            "vet_name": "Riverside Vets",
+            "vet_phone": "+44 29 2000 0001",
             "created_at": "2026-10-01T09:00:00Z"
           }
   'DELETE /clients/{client_id}':
@@ -120,6 +130,39 @@ operations:
           client_id: 77777777-7777-4777-8777-777777777777
       response:
         status: "204"
+  'POST /clients/{client_id}/archive':
+    # A client of its own with no walks, so replaying the examples against a real
+    # service never archives one the other examples use.
+    archived:
+      request:
+        parameters:
+          client_id: 12121212-1212-4121-8121-121212121212
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "client_id": "12121212-1212-4121-8121-121212121212",
+            "name": "Cerys Cole",
+            "phone": "+44 7700 900004",
+            "archived_at": "2026-10-25T09:00:00Z",
+            "created_at": "2026-08-01T09:00:00Z"
+          }
+  'POST /clients/{client_id}/restore':
+    restored:
+      request:
+        parameters:
+          client_id: 12121212-1212-4121-8121-121212121212
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "client_id": "12121212-1212-4121-8121-121212121212",
+            "name": "Cerys Cole",
+            "phone": "+44 7700 900004",
+            "created_at": "2026-08-01T09:00:00Z"
+          }
   'GET /dogs':
     all_dogs:
       request:
@@ -138,6 +181,7 @@ operations:
                 "breed": "Cockapoo",
                 "date_of_birth": "2022-05-14",
                 "notes": "Pulls on the lead near squirrels",
+                "cautions": ["pulls_on_lead"],
                 "created_at": "2026-10-01T09:05:00Z"
               },
               {
@@ -160,7 +204,8 @@ operations:
             "name": "Biscuit",
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
-            "notes": "Pulls on the lead near squirrels"
+            "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"]
           }
       response:
         status: "201"
@@ -173,6 +218,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
   'GET /dogs/{dog_id}':
@@ -191,6 +237,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Pulls on the lead near squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
     not_found:
@@ -227,6 +274,7 @@ operations:
             "breed": "Cockapoo",
             "date_of_birth": "2022-05-14",
             "notes": "Now fine with squirrels",
+            "cautions": ["pulls_on_lead"],
             "created_at": "2026-10-01T09:05:00Z"
           }
   'DELETE /dogs/{dog_id}':
@@ -237,3 +285,38 @@ operations:
           dog_id: 88888888-8888-4888-8888-888888888888
       response:
         status: "204"
+  'POST /dogs/{dog_id}/archive':
+    # A dog of its own with no walks, so replaying the examples against a real
+    # service never archives one the other examples use.
+    archived:
+      request:
+        parameters:
+          dog_id: 34343434-3434-4343-8343-343434343434
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "dog_id": "34343434-3434-4343-8343-343434343434",
+            "client_id": "11111111-1111-4111-8111-111111111111",
+            "name": "Nala",
+            "breed": "Whippet",
+            "archived_at": "2026-10-25T09:00:00Z",
+            "created_at": "2026-08-01T09:05:00Z"
+          }
+  'POST /dogs/{dog_id}/restore':
+    restored:
+      request:
+        parameters:
+          dog_id: 34343434-3434-4343-8343-343434343434
+      response:
+        status: "200"
+        mediaType: application/json
+        body: |-
+          {
+            "dog_id": "34343434-3434-4343-8343-343434343434",
+            "client_id": "11111111-1111-4111-8111-111111111111",
+            "name": "Nala",
+            "breed": "Whippet",
+            "created_at": "2026-08-01T09:05:00Z"
+          }

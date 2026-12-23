@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Walks API
-  version: 1.1.0
+  version: 1.2.0
   description: >
     Scheduling and lifecycle of walks. A walk is booked for one or more of
     the signed-in walker's dogs, then started, completed or cancelled.
@@ -23,8 +23,12 @@ paths:
       operationId: listWalks
       summary: List walks
       description: >
-        The walker's walks, soonest first, optionally limited to a window of
-        scheduled times and to one status.
+        The walker's walks, soonest first unless order says otherwise,
+        optionally limited to a window of scheduled times, one status, one dog
+        and one client; the filters combine. Without a limit every matching
+        walk is returned. With one, a response that is not the last page
+        carries next_cursor: pass it as cursor, with the same filters and
+        order, for the next page.
       tags: [walks]
       parameters:
         - name: scheduled_from
@@ -44,6 +48,33 @@ paths:
             type: string
             enum: [scheduled, in_progress, completed, cancelled]
           description: Only walks in this status.
+        - name: dog_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+          description: Only walks this dog is booked on.
+        - name: client_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+          description: >
+            Only walks for one of this client's dogs, including walks whose dog
+            has since been removed.
+        - name: order
+          in: query
+          required: false
+          schema: { type: string, enum: [soonest_first, latest_first], default: soonest_first }
+          description: By scheduled time. latest_first suits a history.
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+          description: The most walks to return. Without it, all of them.
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+          description: The next_cursor of the previous page. Opaque - do not build one.
       responses:
         '200':
           description: The matching walks.
@@ -54,7 +85,9 @@ paths:
         '400':
           description: >
             Malformed filter - a scheduled_from or scheduled_to that is not a
-            date-time, or a status outside the declared statuses.
+            date-time, a status or order outside the declared ones, a dog_id or
+            client_id that is not a uuid, a limit outside 1 to 100, or a cursor
+            this API did not issue.
           content:
             application/json:
               schema:
@@ -85,7 +118,7 @@ paths:
         '400':
           description: >
             Invalid walk - no dog_ids, a dog_id that is not one of the
-            walker's dogs, or a duration_minutes below 1.
+            walker's dogs or is an archived one, or a duration_minutes below 1.
           content:
             application/json:
               schema:
@@ -143,7 +176,7 @@ paths:
         '400':
           description: >
             Invalid update - no dog_ids, a dog_id that is not one of the
-            walker's dogs, a duration_minutes below 1, or completion_notes
+            walker's dogs or is an archived one, a duration_minutes below 1, or completion_notes
             that are not text.
           content:
             application/json:
@@ -354,6 +387,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Walk'
+        next_cursor:
+          type: string
+          description: Fetches the next page; absent on the last one and when no limit was given.
 
     ScheduleWalkRequest:
       type: object

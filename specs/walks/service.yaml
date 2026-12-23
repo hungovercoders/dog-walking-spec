@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: walks
 title: Walks
-version: 1.1.0
+version: 1.2.0
 domain: Pet Care
 owner: datagriff
 implementationRepo: hungovercoders/dog-walking-api
@@ -15,7 +15,7 @@ summary: >
 artifacts:
   - kind: openapi
     path: openapi/walks.openapi.yaml
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Walk scheduling and lifecycle API.
 
@@ -27,7 +27,7 @@ artifacts:
 
   - kind: feature
     path: features/schedule-walks.feature
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Acceptance criteria for scheduling and finding walks.
 
@@ -39,7 +39,7 @@ artifacts:
 
   - kind: data-contract
     path: data-contracts/walks-events.odcs.yaml
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Append-only historical record of the walk lifecycle events.
 

@@ -2,7 +2,7 @@ apiVersion: sysspec/v1
 kind: Service
 name: clients
 title: Clients
-version: 1.1.0
+version: 1.2.0
 domain: Pet Care
 owner: datagriff
 implementationRepo: hungovercoders/dog-walking-api
@@ -14,18 +14,24 @@ summary: >
 artifacts:
   - kind: openapi
     path: openapi/clients.openapi.yaml
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Client and dog management API.
 
   - kind: feature
     path: features/manage-clients.feature
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Acceptance criteria for managing clients.
 
   - kind: feature
     path: features/manage-dogs.feature
-    version: 1.1.0
+    version: 1.2.0
     gated: true
     summary: Acceptance criteria for managing a client's dogs.
+
+  - kind: doc
+    path: docs/adr-002-data-protection.md
+    version: 1.0.0
+    gated: false
+    summary: Who controls clients' data, and how long it is kept.

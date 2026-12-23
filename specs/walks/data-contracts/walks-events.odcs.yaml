@@ -2,7 +2,7 @@ apiVersion: v3.1.0
 kind: DataContract
 id: walks-events-history
 name: Walk events history
-version: 1.1.0
+version: 1.2.0
 status: active
 domain: Pet Care
 tenant: hungovercoders
@@ -22,7 +22,11 @@ description:
     Delivery upstream is at-least-once; rows are deduplicated on the
     CloudEvents envelope id, so exactly one row per event. Events land
     within minutes but ordering across event types is only guaranteed per
-    walk_id.
+    walk_id. Rows hold identifiers, times, durations and cancel reasons
+    only - never a name, contact detail, address or free text - so they
+    identify nobody once the client they refer to has been removed. They
+    outlive that removal, and are kept until the walker's account is closed
+    (clients ADR-002).
 
 # Reader context (ODCS 3.2 `context:` - instructions, verifiedStatements,
 # constraints) is held here until the toolchain pin lints ODCS 3.2:
