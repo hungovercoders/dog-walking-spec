@@ -44,3 +44,9 @@ Feature: Closing an account
     When the walker adds a client named "Cerys Cole" via createClient
     Then the response status is 201
     And the roster carries only "Cerys Cole"
+
+  Scenario: Closing an account has to be meant
+    When the account is closed via closeAccount without confirm
+    Then the response status is 400
+    And the problem body carries an error_code and message
+    And the walker's client and dog are still there

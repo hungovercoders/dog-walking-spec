@@ -414,9 +414,21 @@ paths:
         not touched; it belongs to the identity provider, and is best removed
         after this succeeds. Closing an account that holds nothing succeeds.
       tags: [account]
+      parameters:
+        - name: confirm
+          in: query
+          required: true
+          schema: { type: string, enum: [delete_everything] }
+          description: Says that this is meant. A request without it changes nothing.
       responses:
         '204':
           description: Nothing is held for the walker any more.
+        '400':
+          description: confirm is missing or is not delete_everything. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthenticated'
 

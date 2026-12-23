@@ -325,6 +325,8 @@ operations:
     # does not delete the records the other examples use.
     closed:
       request:
+        parameters:
+          confirm: delete_everything
         headers:
           Authorization: Bearer test:walker-leaving
       response:
